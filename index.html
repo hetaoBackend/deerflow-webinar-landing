@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Build AI Agents with DeerFlow 2.0 — Live Webinar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Syne:wght@400;500;600;700;800&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #06060a;
+      --surface: #0f0f1a;
+      --surface-2: #161626;
+      --surface-3: #1e1e35;
+      --accent: #00e5ff;
+      --accent-dim: rgba(0, 229, 255, 0.12);
+      --accent-glow: rgba(0, 229, 255, 0.35);
+      --warm: #ff6b35;
+      --warm-dim: rgba(255, 107, 53, 0.12);
+      --violet: #8b5cf6;
+      --text: #f0f0f5;
+      --text-secondary: #8b8b9e;
+      --text-muted: #5a5a6e;
+      --border: rgba(255,255,255,0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --transition: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Sora', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    /* Canvas Background */
+    #networkCanvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.55;
+    }
+
+    /* Noise texture overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Navigation */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(20px) saturate(1.2);
+      background: rgba(6, 6, 10, 0.72);
+      border-bottom: 1px solid var(--border);
+      transition: var(--transition);
+    }
+
+    nav.scrolled {
+      padding: 12px 32px;
+      background: rgba(6, 6, 10, 0.9);
+    }
+
+    .nav-logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: var(--text);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-logo .logo-mark {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--bg);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 32px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: var(--transition);
+      position: relative;
+    }
+
+    .nav-links a::after {
+      content: '';
+      position: absolute;
+      bottom: -4px; left: 0;
+      width: 0; height: 2px;
+      background: var(--accent);
+      transition: var(--transition);
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    .nav-links a:hover::after {
+      width: 100%;
+    }
+
+    .nav-cta {
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      color: var(--bg);
+      padding: 10px 22px;
+      border-radius: 100px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: var(--transition);
+      font-family: 'Syne', sans-serif;
+      letter-spacing: 0.02em;
+    }
+
+    .nav-cta:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0, 229, 255, 0.25);
+    }
+
+    /* Mobile nav */
+    .menu-toggle { display: none; }
+
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
+      .menu-toggle { display: block; background: none; border: none; color: var(--text); font-size: 1.5rem; cursor: pointer; }
+      nav { padding: 14px 20px; }
+      .nav-cta { padding: 8px 16px; font-size: 0.75rem; }
+    }
+
+    /* Sections common */
+    section {
+      position: relative;
+      z-index: 2;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 32px;
+    }
+
+    /* Hero */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 140px 32px 80px;
+      position: relative;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      border-radius: 100px;
+      background: var(--warm-dim);
+      border: 1px solid rgba(255, 107, 53, 0.25);
+      color: var(--warm);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      margin-bottom: 32px;
+      animation: fadeUp 0.8s ease 0.2s both;
+    }
+
+    .hero-badge .pulse {
+      width: 6px; height: 6px;
+      background: var(--warm);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .hero h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2.5rem, 6.5vw, 5.5rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      max-width: 900px;
+      animation: fadeUp 0.8s ease 0.35s both;
+    }
+
+    .hero h1 .accent-word {
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-subtitle {
+      font-size: clamp(1rem, 2vw, 1.25rem);
+      color: var(--text-secondary);
+      max-width: 600px;
+      margin: 24px auto 0;
+      font-weight: 400;
+      animation: fadeUp 0.8s ease 0.5s both;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 24px;
+      margin-top: 40px;
+      animation: fadeUp 0.8s ease 0.65s both;
+    }
+
+    .hero-meta-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .hero-meta-item svg {
+      width: 18px; height: 18px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* Countdown */
+    .countdown {
+      display: flex;
+      gap: 16px;
+      margin-top: 48px;
+      animation: fadeUp 0.8s ease 0.8s both;
+    }
+
+    .countdown-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 18px 22px;
+      min-width: 84px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .countdown-box::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--violet));
+      opacity: 0.6;
+    }
+
+    .countdown-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .countdown-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin-top: 6px;
+      font-weight: 600;
+    }
+
+    .countdown-sep {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.5rem;
+      color: var(--text-muted);
+      align-self: center;
+    }
+
+    .hero-cta-group {
+      display: flex;
+      gap: 16px;
+      margin-top: 44px;
+      animation: fadeUp 0.8s ease 0.95s both;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      color: var(--bg);
+      padding: 16px 36px;
+      border-radius: 100px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: var(--transition);
+      font-family: 'Syne', sans-serif;
+      letter-spacing: 0.01em;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 40px rgba(0, 229, 255, 0.3);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      padding: 16px 36px;
+      border-radius: 100px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: var(--transition);
+      font-family: 'Syne', sans-serif;
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .hero-organizer {
+      margin-top: 28px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      animation: fadeUp 0.8s ease 1.1s both;
+    }
+
+    .hero-organizer strong {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Section headers */
+    .section-header {
+      text-align: center;
+      margin-bottom: 64px;
+    }
+
+    .section-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: 16px;
+      display: inline-block;
+    }
+
+    .section-title {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    .section-desc {
+      color: var(--text-secondary);
+      max-width: 560px;
+      margin: 16px auto 0;
+      font-size: 1rem;
+    }
+
+    /* About */
+    .about {
+      padding: 100px 0;
+      background: linear-gradient(180deg, transparent, var(--surface) 20%, var(--surface) 80%, transparent);
+    }
+
+    .about-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      align-items: center;
+    }
+
+    .about-text h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      line-height: 1.2;
+    }
+
+    .about-text p {
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+      font-size: 0.95rem;
+    }
+
+    .about-features {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 28px;
+    }
+
+    .about-feature {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 20px;
+      transition: var(--transition);
+    }
+
+    .about-feature:hover {
+      border-color: rgba(0, 229, 255, 0.2);
+      transform: translateY(-3px);
+    }
+
+    .about-feature-icon {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: var(--accent-dim);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 12px;
+      color: var(--accent);
+    }
+
+    .about-feature h4 {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .about-feature p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .about-visual {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .code-window {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.4), 0 0 0 1px rgba(0,229,255,0.05);
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.02);
+    }
+
+    .code-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .code-dot.r { background: #ff5f56; }
+    .code-dot.y { background: #ffbd2e; }
+    .code-dot.g { background: #27c93f; }
+    .code-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-left: 6px;
+    }
+
+    .code-body {
+      padding: 20px 22px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.7;
+      color: var(--text-secondary);
+    }
+
+    .code-body .kw { color: var(--violet); }
+    .code-body .fn { color: var(--accent); }
+    .code-body .str { color: var(--warm); }
+    .code-body .cmt { color: var(--text-muted); }
+    .code-body .num { color: #fbbf24; }
+
+    @media (max-width: 768px) {
+      .about-grid { grid-template-columns: 1fr; }
+      .about-features { grid-template-columns: 1fr; }
+      .countdown { gap: 8px; }
+      .countdown-box { padding: 14px 14px; min-width: 64px; }
+      .countdown-value { font-size: 1.3rem; }
+      .hero-cta-group { flex-direction: column; align-items: center; }
+      .hero { padding: 120px 20px 60px; }
+      .container { padding: 0 20px; }
+    }
+
+    /* Speakers */
+    .speakers {
+      padding: 100px 0;
+    }
+
+    .speakers-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+
+    .speaker-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 36px 28px;
+      text-align: center;
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .speaker-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--violet));
+      transform: scaleX(0);
+      transition: var(--transition);
+    }
+
+    .speaker-card:hover::before {
+      transform: scaleX(1);
+    }
+
+    .speaker-card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(0, 229, 255, 0.15);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    .speaker-avatar {
+      width: 90px; height: 90px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--surface-2), var(--surface-3));
+      border: 2px solid var(--border);
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Syne', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--accent);
+      position: relative;
+    }
+
+    .speaker-avatar::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      background: linear-gradient(135deg, var(--accent), var(--violet)) border-box;
+      -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0.5;
+    }
+
+    .speaker-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .speaker-name .cn {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-left: 4px;
+    }
+
+    .speaker-role {
+      font-size: 0.82rem;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .speaker-bio {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    @media (max-width: 900px) {
+      .speakers-grid { grid-template-columns: 1fr; max-width: 420px; margin: 0 auto; }
+    }
+
+    /* Agenda */
+    .agenda {
+      padding: 100px 0;
+      background: linear-gradient(180deg, transparent, var(--surface) 20%, var(--surface) 80%, transparent);
+    }
+
+    .agenda-list {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .agenda-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      display: grid;
+      grid-template-columns: 60px 1fr;
+      gap: 24px;
+      align-items: start;
+      transition: var(--transition);
+      cursor: default;
+    }
+
+    .agenda-item:hover {
+      border-color: rgba(0, 229, 255, 0.15);
+      background: var(--surface-2);
+    }
+
+    .agenda-num {
+      font-family: 'Syne', sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      line-height: 1;
+      opacity: 0.4;
+      transition: var(--transition);
+    }
+
+    .agenda-item:hover .agenda-num {
+      color: var(--accent);
+      opacity: 1;
+    }
+
+    .agenda-content h4 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .agenda-content p {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .agenda-content ul {
+      list-style: none;
+      margin-top: 10px;
+    }
+
+    .agenda-content ul li {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      padding: 4px 0;
+      padding-left: 18px;
+      position: relative;
+    }
+
+    .agenda-content ul li::before {
+      content: '→';
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .agenda-tag {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+
+    .agenda-tag.live {
+      background: var(--warm-dim);
+      color: var(--warm);
+      border: 1px solid rgba(255, 107, 53, 0.2);
+    }
+
+    /* Audience */
+    .audience {
+      padding: 100px 0;
+    }
+
+    .audience-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .audience-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      transition: var(--transition);
+    }
+
+    .audience-card:hover {
+      border-color: rgba(0, 229, 255, 0.15);
+      transform: translateY(-4px);
+    }
+
+    .audience-card-icon {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      background: var(--accent-dim);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 18px;
+      color: var(--accent);
+    }
+
+    .audience-card h4 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .audience-card p {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    @media (max-width: 768px) {
+      .audience-grid { grid-template-columns: 1fr; }
+    }
+
+    /* CTA Section */
+    .cta-section {
+      padding: 120px 32px;
+      text-align: center;
+      position: relative;
+    }
+
+    .cta-section::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at center, rgba(0, 229, 255, 0.06) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .cta-section .container { position: relative; z-index: 2; }
+
+    .cta-section h2 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+    }
+
+    .cta-section p {
+      color: var(--text-secondary);
+      font-size: 1.05rem;
+      max-width: 480px;
+      margin: 0 auto 36px;
+    }
+
+    .cta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      border-radius: 100px;
+      background: rgba(255, 107, 53, 0.1);
+      border: 1px solid rgba(255, 107, 53, 0.2);
+      color: var(--warm);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      margin-bottom: 24px;
+    }
+
+    /* Footer */
+    footer {
+      padding: 40px 32px;
+      text-align: center;
+      border-top: 1px solid var(--border);
+      position: relative;
+      z-index: 2;
+    }
+
+    footer p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    footer a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: var(--transition);
+    }
+
+    footer a:hover {
+      color: var(--accent);
+    }
+
+    /* Deerflow branding */
+    .deerflow-badge {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 100;
+      padding: 8px 14px;
+      border-radius: 100px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: var(--transition);
+      backdrop-filter: blur(10px);
+    }
+
+    .deerflow-badge:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: scale(1.05);
+    }
+
+    /* Reveal on scroll */
+    .reveal {
+      opacity: 0;
+      transform: translateY(40px);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+  <canvas id="networkCanvas"></canvas>
+
+  <!-- Navigation -->
+  <nav id="navbar">
+    <a href="#" class="nav-logo">
+      <span class="logo-mark">DF</span>
+      DeerFlow 2.0
+    </a>
+    <ul class="nav-links">
+      <li><a href="#about">About</a></li>
+      <li><a href="#speakers">Speakers</a></li>
+      <li><a href="#agenda">Agenda</a></li>
+      <li><a href="#audience">Audience</a></li>
+    </ul>
+    <a href="https://www.eventbrite.co.uk/e/build-ai-agents-with-deerflow-20-tickets-1987511310833" target="_blank" class="nav-cta">Register Free</a>
+    <button class="menu-toggle" aria-label="Menu">☰</button>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-badge">
+      <span class="pulse"></span>
+      Live Webinar — Few Tickets Left
+    </div>
+    <h1>
+      Build AI Agents<br>with <span class="accent-word">DeerFlow 2.0</span>
+    </h1>
+    <p class="hero-subtitle">
+      Turn prompts into workflows. Join the core team for a live demonstration of the open-source agent harness rethinking automation.
+    </p>
+    <div class="hero-meta">
+      <div class="hero-meta-item">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        Wednesday, May 6, 2026
+      </div>
+      <div class="hero-meta-item">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        9:00 AM – 10:30 AM EDT
+      </div>
+      <div class="hero-meta-item">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+        Online Event
+      </div>
+      <div class="hero-meta-item">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        Packt Publishing
+      </div>
+    </div>
+
+    <div class="countdown" id="countdown">
+      <div class="countdown-box"><div class="countdown-value" id="cd-days">00</div><div class="countdown-label">Days</div></div>
+      <span class="countdown-sep">:</span>
+      <div class="countdown-box"><div class="countdown-value" id="cd-hours">00</div><div class="countdown-label">Hours</div></div>
+      <span class="countdown-sep">:</span>
+      <div class="countdown-box"><div class="countdown-value" id="cd-mins">00</div><div class="countdown-label">Mins</div></div>
+      <span class="countdown-sep">:</span>
+      <div class="countdown-box"><div class="countdown-value" id="cd-secs">00</div><div class="countdown-label">Secs</div></div>
+    </div>
+
+    <div class="hero-cta-group">
+      <a href="https://www.eventbrite.co.uk/e/build-ai-agents-with-deerflow-20-tickets-1987511310833" target="_blank" class="btn-primary">
+        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        Reserve Your Spot
+      </a>
+      <a href="#agenda" class="btn-secondary">
+        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        View Agenda
+      </a>
+    </div>
+
+    <p class="hero-organizer">Presented by <strong>Packt Publishing Limited</strong> — Free Registration</p>
+  </section>
+
+  <!-- About -->
+  <section class="about" id="about">
+    <div class="container">
+      <div class="about-grid reveal">
+        <div class="about-text">
+          <span class="section-tag">// About The Webinar</span>
+          <h3>Meet DeerFlow 2.0:<br>The Future of <span style="color:var(--accent)">Agentic Workflows</span></h3>
+          <p>While many tools focus on isolated interactions, DeerFlow supports <strong>long-running workflows</strong> and <strong>autonomous task execution</strong>, producing outputs like research reports, code reviews, and data analysis.</p>
+          <p>Because it can be run <strong>locally</strong>, DeerFlow gives teams more control over where their workflows execute, how data is handled, and how agents interact with tools, files, and systems.</p>
+          <div class="about-features">
+            <div class="about-feature">
+              <div class="about-feature-icon">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              </div>
+              <h4>Long-Running</h4>
+              <p>Workflows that persist and execute autonomously over time</p>
+            </div>
+            <div class="about-feature">
+              <div class="about-feature-icon">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+              </div>
+              <h4>Local-First</h4>
+              <p>Full control over data, execution, and agent interactions</p>
+            </div>
+            <div class="about-feature">
+              <div class="about-feature-icon">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+              </div>
+              <h4>Multi-Model</h4>
+              <p>Seamlessly switch between GPT, Gemini, and DeepSeek</p>
+            </div>
+            <div class="about-feature">
+              <div class="about-feature-icon">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+              </div>
+              <h4>Open Source</h4>
+              <p>Community-driven with transparent roadmap and contributions</p>
+            </div>
+          </div>
+        </div>
+        <div class="about-visual">
+          <div class="code-window">
+            <div class="code-header">
+              <span class="code-dot r"></span>
+              <span class="code-dot y"></span>
+              <span class="code-dot g"></span>
+              <span class="code-title">deerflow_agent.py</span>
+            </div>
+            <div class="code-body">
+<span class="kw">from</span> deerflow <span class="kw">import</span> Agent, Workflow<br><br>
+<span class="cmt"># Define a research agent harness</span><br>
+agent = Agent(<br>
+&nbsp;&nbsp;name=<span class="str">"ResearchBot"</span>,<br>
+&nbsp;&nbsp;models=[<span class="str">"gpt-4o"</span>, <span class="str">"deepseek"</span>],<br>
+&nbsp;&nbsp;skills=[<span class="str">"search"</span>, <span class="str">"summarize"</span>],<br>
+&nbsp;&nbsp;output=<span class="str">"structured_json"</span><br>
+)<br><br>
+<span class="cmt"># Execute from a single prompt</span><br>
+<span class="fn">result</span> = agent.<span class="fn">run</span>(<br>
+&nbsp;&nbsp;<span class="str">"Generate a full literature review"</span><br>
+)
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Speakers -->
+  <section class="speakers" id="speakers">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag">// Speakers</span>
+        <h2 class="section-title">Learn From The Core Team</h2>
+        <p class="section-desc">The engineers and researchers building DeerFlow 2.0, sharing insights you won't find anywhere else.</p>
+      </div>
+      <div class="speakers-grid reveal">
+        <div class="speaker-card">
+          <div class="speaker-avatar">DH</div>
+          <div class="speaker-name">Daniel He <span class="cn">(何涛)</span></div>
+          <div class="speaker-role">AI Agent Engineer</div>
+          <p class="speaker-bio">Core contributor to DeerFlow, focusing on agentic workflow design, stateful graph execution, and pushing the boundaries of what autonomous agents can do in production.</p>
+        </div>
+        <div class="speaker-card">
+          <div class="speaker-avatar">SZ</div>
+          <div class="speaker-name">Shiyao Zhang <span class="cn">(张诗瑶)</span></div>
+          <div class="speaker-role">Applied AI Researcher</div>
+          <p class="speaker-bio">Applied AI Master's student at NTU Singapore, specializing in PDF processing and automated literature reviews — turning unstructured documents into structured knowledge.</p>
+        </div>
+        <div class="speaker-card">
+          <div class="speaker-avatar">WJ</div>
+          <div class="speaker-name">Willem Jiang <span class="cn">(姜宁)</span></div>
+          <div class="speaker-role">DeerFlow Maintainer</div>
+          <p class="speaker-bio">Apache Software Foundation member and former Open Source Evangelist at ByteDance. Leading the DeerFlow project's evolution and community growth.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Agenda -->
+  <section class="agenda" id="agenda">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag">// Agenda</span>
+        <h2 class="section-title">What We'll Cover</h2>
+        <p class="section-desc">A 90-minute deep dive into building, deploying, and extending AI agents with DeerFlow 2.0 — with live demos.</p>
+      </div>
+      <div class="agenda-list reveal">
+        <div class="agenda-item">
+          <div class="agenda-num">01</div>
+          <div class="agenda-content">
+            <span class="agenda-tag live">Live Demo</span>
+            <h4>Custom Agents and Automation</h4>
+            <p>A practical look at how DeerFlow automates high-level tasks end-to-end.</p>
+            <ul>
+              <li>Creating custom AI agents within the platform</li>
+              <li><strong>Live Demo:</strong> An agent that reviews code directly from a Pull Request URL</li>
+            </ul>
+          </div>
+        </div>
+        <div class="agenda-item">
+          <div class="agenda-num">02</div>
+          <div class="agenda-content">
+            <h4>Multi-Model Workflows & Structured Outputs</h4>
+            <p>Explore how DeerFlow coordinates multiple models behind the scenes.</p>
+            <ul>
+              <li>Seamlessly switching between GPT, Gemini, and DeepSeek</li>
+              <li>The "Agent Harness": Understanding DeerFlow's core architecture</li>
+              <li>Generating JSON files to drive downstream content like comics, images, and videos</li>
+            </ul>
+          </div>
+        </div>
+        <div class="agenda-item">
+          <div class="agenda-num">03</div>
+          <div class="agenda-content">
+            <span class="agenda-tag live">Live Demo</span>
+            <h4>Rapid Research Workflows</h4>
+            <p>Go from a one-line request to a full systematic literature review in minutes.</p>
+            <ul>
+              <li>No-Code Skills: Teaching agents complex steps using natural language</li>
+              <li><strong>Live Demo:</strong> Generating a complete research report from a single prompt</li>
+              <li>DeepSeek Integration: Open-weight models handling complex multi-agent workflows at low cost</li>
+            </ul>
+          </div>
+        </div>
+        <div class="agenda-item">
+          <div class="agenda-num">04</div>
+          <div class="agenda-content">
+            <h4>Project Origins & Roadmap</h4>
+            <p>Hear from the maintainers about the evolution of the project.</p>
+            <ul>
+              <li>The journey from DeerFlow 1.0 to 2.0</li>
+              <li>New features and the future roadmap</li>
+              <li>How to contribute and join the international community</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Audience -->
+  <section class="audience" id="audience">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag">// Who Should Attend</span>
+        <h2 class="section-title">Built For Builders</h2>
+        <p class="section-desc">Whether you're writing code or shipping products, this session has something for you.</p>
+      </div>
+      <div class="audience-grid reveal">
+        <div class="audience-card">
+          <div class="audience-card-icon">
+            <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+          </div>
+          <h4>Developers & Engineers</h4>
+          <p>Interested in multi-model LLM workflows, autonomous agents, and stateful graph execution in production.</p>
+        </div>
+        <div class="audience-card">
+          <div class="audience-card-icon">
+            <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          </div>
+          <h4>Product Managers & Analysts</h4>
+          <p>Looking to automate research, reporting, and data analysis tasks with agentic workflows.</p>
+        </div>
+        <div class="audience-card">
+          <div class="audience-card-icon">
+            <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"/></svg>
+          </div>
+          <h4>Open-Source Enthusiasts</h4>
+          <p>Curious about how tools like DeerFlow and OpenClaw are evolving the AI landscape.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta-section">
+    <div class="container">
+      <div class="cta-badge">Free Registration</div>
+      <h2>Ready to Build<br>Your First Agent?</h2>
+      <p>Join 2,000+ developers already registered. Spots are limited — secure yours now.</p>
+      <a href="https://www.eventbrite.co.uk/e/build-ai-agents-with-deerflow-20-tickets-1987511310833" target="_blank" class="btn-primary" style="font-size:1.05rem;padding:18px 44px;">
+        <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        Register on Eventbrite
+      </a>
+      <p style="margin-top:20px;font-size:0.8rem;color:var(--text-muted);">Wednesday, May 6 · 9:00 AM EDT · Online</p>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <p>
+      Event presented by <a href="https://www.packtpub.com" target="_blank">Packt Publishing Limited</a> ·
+      <a href="https://github.com/bytedance/deer-flow" target="_blank">DeerFlow on GitHub</a> ·
+      <a href="https://www.eventbrite.co.uk/e/build-ai-agents-with-deerflow-20-tickets-1987511310833" target="_blank">Eventbrite Page</a>
+    </p>
+  </footer>
+
+  <!-- Deerflow Branding -->
+  <a href="https://deerflow.tech" target="_blank" class="deerflow-badge">✦ Created By Deerflow</a>
+
+  <script>
+    // ===== Network Canvas Background =====
+    const canvas = document.getElementById('networkCanvas');
+    const ctx = canvas.getContext('2d');
+    let width, height;
+    let particles = [];
+    const PARTICLE_COUNT = 70;
+    const CONNECTION_DIST = 140;
+    const MOUSE_DIST = 180;
+    let mouse = { x: null, y: null };
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+
+    class Particle {
+      constructor() {
+        this.x = Math.random() * width;
+        this.y = Math.random() * height;
+        this.vx = (Math.random() - 0.5) * 0.4;
+        this.vy = (Math.random() - 0.5) * 0.4;
+        this.size = Math.random() * 2 + 1;
+      }
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        if (this.x < 0 || this.x > width) this.vx *= -1;
+        if (this.y < 0 || this.y > height) this.vy *= -1;
+
+        // Mouse interaction
+        if (mouse.x !== null) {
+          const dx = mouse.x - this.x;
+          const dy = mouse.y - this.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < MOUSE_DIST) {
+            const force = (MOUSE_DIST - dist) / MOUSE_DIST;
+            this.vx += dx * force * 0.0008;
+            this.vy += dy * force * 0.0008;
+          }
+        }
+      }
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.35)';
+        ctx.fill();
+      }
+    }
+
+    function initParticles() {
+      particles = [];
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        particles.push(new Particle());
+      }
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = 0; i < particles.length; i++) {
+        particles[i].update();
+        particles[i].draw();
+
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < CONNECTION_DIST) {
+            const opacity = 1 - dist / CONNECTION_DIST;
+            ctx.beginPath();
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.strokeStyle = `rgba(0, 229, 255, ${opacity * 0.15})`;
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+          }
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', () => { resize(); initParticles(); });
+    window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+    window.addEventListener('mouseleave', () => { mouse.x = null; mouse.y = null; });
+
+    resize();
+    initParticles();
+    animate();
+
+    // ===== Countdown Timer =====
+    // Event: May 6, 2026 9:00 AM EDT = 13:00 UTC
+    const eventDate = new Date('2026-05-06T13:00:00Z');
+
+    function updateCountdown() {
+      const now = new Date();
+      const diff = eventDate - now;
+
+      if (diff <= 0) {
+        document.getElementById('cd-days').textContent = '00';
+        document.getElementById('cd-hours').textContent = '00';
+        document.getElementById('cd-mins').textContent = '00';
+        document.getElementById('cd-secs').textContent = '00';
+        return;
+      }
+
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const secs = Math.floor((diff % (1000 * 60)) / 1000);
+
+      document.getElementById('cd-days').textContent = String(days).padStart(2, '0');
+      document.getElementById('cd-hours').textContent = String(hours).padStart(2, '0');
+      document.getElementById('cd-mins').textContent = String(mins).padStart(2, '0');
+      document.getElementById('cd-secs').textContent = String(secs).padStart(2, '0');
+    }
+
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+
+    // ===== Scroll Reveal =====
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+    // ===== Navbar Scroll Effect =====
+    const navbar = document.getElementById('navbar');
+    window.addEventListener('scroll', () => {
+      if (window.scrollY > 40) {
+        navbar.classList.add('scrolled');
+      } else {
+        navbar.classList.remove('scrolled');
+      }
+    });
+
+    // ===== Mobile Menu Toggle =====
+    document.querySelector('.menu-toggle').addEventListener('click', () => {
+      const links = document.querySelector('.nav-links');
+      if (links.style.display === 'flex') {
+        links.style.display = 'none';
+      } else {
+        links.style.display = 'flex';
+        links.style.flexDirection = 'column';
+        links.style.position = 'absolute';
+        links.style.top = '60px';
+        links.style.left = '0';
+        links.style.right = '0';
+        links.style.background = 'rgba(6,6,10,0.95)';
+        links.style.padding = '20px';
+        links.style.borderBottom = '1px solid var(--border)';
+        links.style.gap = '16px';
+      }
+    });
+  </script>
+</body>
+</html>
